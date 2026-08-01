@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   Plus, Save, Download, Upload, ZoomIn, ZoomOut, Undo, Redo,
   Grid, ArrowRight,
@@ -6,6 +6,7 @@ import {
   Play, Pause, Maximize2, Edit3
 } from 'lucide-react';
 import { scadaDiagrams, scadaObjects } from '../data/mockData';
+import { useSCADALiveData } from '../hooks/useRealtimeData';
 
 const shapeTools = [
   { id: 'rect', name: 'Rectangle', icon: Square },
@@ -191,7 +192,12 @@ function PropertiesPanel({ selectedObject, onUpdate }) {
   );
 }
 
-function SCADACanvas({ objects, selectedObject, onSelectObject, zoom, pan }) {
+function SCADACanvas({ objects, liveData, selectedObject, onSelectObject, zoom, pan, isRunning }) {
+  const getLiveData = (objId, param) => {
+    if (!isRunning || !liveData[objId]) return null;
+    return liveData[objId][param];
+  };
+
   return (
     <div className="scada-canvas-container">
       <svg
@@ -204,55 +210,88 @@ function SCADACanvas({ objects, selectedObject, onSelectObject, zoom, pan }) {
           <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
             <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" strokeWidth="0.5" />
           </pattern>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+            <feMerge>
+              <feMergeNode in="coloredBlur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
         </defs>
         <rect width="100%" height="100%" fill="url(#grid)" />
 
-        {/* Connections */}
-        <line x1="340" y1="140" x2="330" y2="200" stroke="#374151" strokeWidth="2" />
-        <line x1="330" y1="240" x2="180" y2="320" stroke="#374151" strokeWidth="2" />
-        <line x1="330" y1="240" x2="330" y2="320" stroke="#374151" strokeWidth="2" />
-        <line x1="330" y1="240" x2="480" y2="320" stroke="#374151" strokeWidth="2" />
-        <line x1="180" y1="360" x2="175" y2="420" stroke="#374151" strokeWidth="2" />
-        <line x1="330" y1="360" x2="325" y2="420" stroke="#374151" strokeWidth="2" />
+        {/* Connections with animated flow */}
+        {isRunning && (
+          <>
+            <line x1="340" y1="140" x2="330" y2="200" stroke="#3b82f6" strokeWidth="3" strokeDasharray="8 4" opacity="0.6">
+              <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="0.5s" repeatCount="indefinite"/>
+            </line>
+            <line x1="330" y1="240" x2="180" y2="320" stroke="#3b82f6" strokeWidth="3" strokeDasharray="8 4" opacity="0.6">
+              <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="0.5s" repeatCount="indefinite"/>
+            </line>
+            <line x1="330" y1="240" x2="330" y2="320" stroke="#3b82f6" strokeWidth="3" strokeDasharray="8 4" opacity="0.6">
+              <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="0.5s" repeatCount="indefinite"/>
+            </line>
+            <line x1="330" y1="240" x2="480" y2="320" stroke="#3b82f6" strokeWidth="3" strokeDasharray="8 4" opacity="0.6">
+              <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="0.5s" repeatCount="indefinite"/>
+            </line>
+          </>
+        )}
+        {!isRunning && (
+          <>
+            <line x1="340" y1="140" x2="330" y2="200" stroke="#9ca3af" strokeWidth="2" />
+            <line x1="330" y1="240" x2="180" y2="320" stroke="#9ca3af" strokeWidth="2" />
+            <line x1="330" y1="240" x2="330" y2="320" stroke="#9ca3af" strokeWidth="2" />
+            <line x1="330" y1="240" x2="480" y2="320" stroke="#9ca3af" strokeWidth="2" />
+          </>
+        )}
 
-        {/* Objects */}
-        {objects.map((obj) => (
-          <g
-            key={obj.id}
-            className={`scada-object ${selectedObject?.id === obj.id ? 'selected' : ''}`}
-            onClick={() => onSelectObject(obj)}
-            style={{ cursor: 'pointer' }}
-          >
-            {obj.type === 'transformer' && (
-              <>
-                <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} rx="4" fill="#dbeafe" stroke="#3b82f6" strokeWidth="2" />
-                <circle cx={obj.x + obj.width/2 - 12} cy={obj.y + obj.height/2} r="15" fill="none" stroke="#3b82f6" strokeWidth="2" />
-                <circle cx={obj.x + obj.width/2 + 12} cy={obj.y + obj.height/2} r="15" fill="none" stroke="#3b82f6" strokeWidth="2" />
-                <text x={obj.x + obj.width/2} y={obj.y - 8} textAnchor="middle" fill="#374151" fontSize="11" fontWeight="600">{obj.name}</text>
-                <text x={obj.x + obj.width/2} y={obj.y + obj.height + 16} textAnchor="middle" fill="#10b981" fontSize="10" fontWeight="500">{obj.params.voltage}V</text>
-              </>
-            )}
-            {obj.type === 'breaker' && (
-              <>
-                <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} rx="4" fill={obj.params.status === 'Closed' ? '#dcfce7' : '#fee2e2'} stroke={obj.params.status === 'Closed' ? '#10b981' : '#ef4444'} strokeWidth="2" />
-                <text x={obj.x + obj.width/2} y={obj.y + obj.height/2 + 4} textAnchor="middle" fill="#374151" fontSize="9" fontWeight="600">{obj.params.status === 'Closed' ? 'CLOSED' : 'OPEN'}</text>
-                <text x={obj.x + obj.width/2} y={obj.y - 8} textAnchor="middle" fill="#374151" fontSize="11" fontWeight="600">{obj.name}</text>
-                {obj.params.current > 0 && (
-                  <text x={obj.x + obj.width/2} y={obj.y + obj.height + 16} textAnchor="middle" fill="#f59e0b" fontSize="10">{obj.params.current}A</text>
-                )}
-              </>
-            )}
-            {obj.type === 'meter' && (
-              <>
-                <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} rx="8" fill="#f0f9ff" stroke="#06b6d4" strokeWidth="2" />
-                <text x={obj.x + obj.width/2} y={obj.y + obj.height/2 - 6} textAnchor="middle" fill="#06b6d4" fontSize="8" fontWeight="600">METER</text>
-                <text x={obj.x + obj.width/2} y={obj.y + obj.height/2 + 8} textAnchor="middle" fill="#374151" fontSize="9" fontWeight="500">{obj.params.pf} PF</text>
-                <text x={obj.x + obj.width/2} y={obj.y - 8} textAnchor="middle" fill="#374151" fontSize="11" fontWeight="600">{obj.name}</text>
-                <text x={obj.x + obj.width/2} y={obj.y + obj.height + 16} textAnchor="middle" fill="#3b82f6" fontSize="10">{obj.params.kwh} kWh</text>
-              </>
-            )}
-          </g>
-        ))}
+        {/* Objects with live data */}
+        {objects.map((obj) => {
+          const liveV = getLiveData(obj.id, 'voltage');
+          const liveC = getLiveData(obj.id, 'current');
+          const liveP = getLiveData(obj.id, 'power');
+          const livePF = getLiveData(obj.id, 'pf');
+
+          return (
+            <g
+              key={obj.id}
+              className={`scada-object ${selectedObject?.id === obj.id ? 'selected' : ''}`}
+              onClick={() => onSelectObject(obj)}
+              style={{ cursor: 'pointer' }}
+            >
+              {obj.type === 'transformer' && (
+                <>
+                  <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} rx="4" fill="#dbeafe" stroke="#3b82f6" strokeWidth="2" filter={isRunning ? 'url(#glow)' : undefined} />
+                  <circle cx={obj.x + obj.width/2 - 12} cy={obj.y + obj.height/2} r="15" fill="none" stroke="#3b82f6" strokeWidth="2" />
+                  <circle cx={obj.x + obj.width/2 + 12} cy={obj.y + obj.height/2} r="15" fill="none" stroke="#3b82f6" strokeWidth="2" />
+                  <text x={obj.x + obj.width/2} y={obj.y - 8} textAnchor="middle" fill="#374151" fontSize="11" fontWeight="600">{obj.name}</text>
+                  <text x={obj.x + obj.width/2} y={obj.y + obj.height + 16} textAnchor="middle" fill="#10b981" fontSize="10" fontWeight="500" filter={isRunning ? 'url(#glow)' : undefined}> {(liveV || obj.params.voltage)}V</text>
+                  {liveP && <text x={obj.x + obj.width/2} y={obj.y + obj.height + 28} textAnchor="middle" fill="#f59e0b" fontSize="9" fontWeight="500">{liveP.toFixed(1)} kW</text>}
+                </>
+              )}
+              {obj.type === 'breaker' && (
+                <>
+                  <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} rx="4" fill={obj.params.status === 'Closed' ? '#dcfce7' : '#fee2e2'} stroke={obj.params.status === 'Closed' ? '#10b981' : '#ef4444'} strokeWidth="2" filter={isRunning ? 'url(#glow)' : undefined} />
+                  <text x={obj.x + obj.width/2} y={obj.y + obj.height/2 + 4} textAnchor="middle" fill="#374151" fontSize="9" fontWeight="600">{obj.params.status === 'Closed' ? 'CLOSED' : 'OPEN'}</text>
+                  <text x={obj.x + obj.width/2} y={obj.y - 8} textAnchor="middle" fill="#374151" fontSize="11" fontWeight="600">{obj.name}</text>
+                  {(obj.params.current > 0 || liveC) && (
+                    <text x={obj.x + obj.width/2} y={obj.y + obj.height + 16} textAnchor="middle" fill="#f59e0b" fontSize="10" filter={isRunning ? 'url(#glow)' : undefined}>{(liveC || obj.params.current).toFixed(1)}A</text>
+                  )}
+                </>
+              )}
+              {obj.type === 'meter' && (
+                <>
+                  <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} rx="8" fill="#f0f9ff" stroke="#06b6d4" strokeWidth="2" filter={isRunning ? 'url(#glow)' : undefined} />
+                  <text x={obj.x + obj.width/2} y={obj.y + obj.height/2 - 6} textAnchor="middle" fill="#06b6d4" fontSize="8" fontWeight="600">METER</text>
+                  <text x={obj.x + obj.width/2} y={obj.y + obj.height/2 + 8} textAnchor="middle" fill="#374151" fontSize="9" fontWeight="500">{(livePF || obj.params.pf)} PF</text>
+                  <text x={obj.x + obj.width/2} y={obj.y - 8} textAnchor="middle" fill="#374151" fontSize="11" fontWeight="600">{obj.name}</text>
+                  <text x={obj.x + obj.width/2} y={obj.y + obj.height + 16} textAnchor="middle" fill="#3b82f6" fontSize="10" filter={isRunning ? 'url(#glow)' : undefined}>{(liveC || obj.params.current || 0).toFixed(1)} kWh</text>
+                </>
+              )}
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
@@ -293,6 +332,7 @@ export default function WebSCADA() {
   const [isRunning, setIsRunning] = useState(true);
   const [designMode, setDesignMode] = useState(false);
   const [showDiagramList, setShowDiagramList] = useState(true);
+  const liveData = useSCADALiveData(objects, 2000);
 
   const handleDragStart = useCallback((shape) => {
     console.log('Drag started:', shape);
@@ -359,10 +399,12 @@ export default function WebSCADA() {
           <div className="scada-canvas-wrapper">
             <SCADACanvas
               objects={objects}
+              liveData={liveData}
               selectedObject={selectedObject}
               onSelectObject={handleSelectObject}
               zoom={zoom}
               pan={{ x: 0, y: 0 }}
+              isRunning={isRunning}
             />
           </div>
 

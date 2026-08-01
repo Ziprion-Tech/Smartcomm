@@ -2940,11 +2940,6 @@ body {
 }
 
 /* SCADA Live Animation */
-@keyframes flowAnimation {
-  0% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: -12; }
-}
-
 .scada-object {
   transition: all 0.3s ease;
 }

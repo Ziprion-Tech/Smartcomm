@@ -8,7 +8,7 @@ import {
   Plus, Settings, RefreshCw, Download, TrendingDown
 } from 'lucide-react';
 import {
-  kpiData, hourlyEnergyData, monthlyEnergyData, pieChartData,
+  hourlyEnergyData, monthlyEnergyData, pieChartData,
   barChartData, benchmarks
 } from '../data/mockData';
 import { useRealtimeData } from '../hooks/useRealtimeData';

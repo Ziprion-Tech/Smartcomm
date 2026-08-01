@@ -19,17 +19,15 @@ const BASE_VALUES = {
 // Smooth random walk to simulate realistic fluctuations
 function smoothRandomWalk(currentValue, config, deltaMs) {
   const { min, max, base, fluctuation } = config;
-  const speed = 0.3; // How fast values change (0 = static, 1 = instant)
-  const meanReversion = 0.02; // Tendency to drift back to base value
-  
+  const speed = 0.3;
+  const meanReversion = 0.02;
+
   const randomComponent = (Math.random() - 0.5) * 2 * fluctuation * speed * (deltaMs / 1000);
   const reversionComponent = (base - currentValue) * meanReversion * (deltaMs / 1000);
-  
+
   let newValue = currentValue + randomComponent + reversionComponent;
-  
-  // Clamp within range
   newValue = Math.max(min, Math.min(max, newValue));
-  
+
   return newValue;
 }
 
@@ -68,33 +66,38 @@ export function useRealtimeData(intervalMs = 2000) {
     return initial;
   });
 
-  const prevValues = useRef({});
-  const historyRef = useRef({});
-
-  // Initialize history
-  useEffect(() => {
+  const prevValues = useRef(() => {
+    const initial = {};
     Object.entries(BASE_VALUES).forEach(([key, config]) => {
-      prevValues.current[key] = config.base;
-      historyRef.current[key] = Array.from({ length: 30 }, () => config.base);
+      initial[key] = config.base;
     });
-  }, []);
+    return initial;
+  });
+
+  const historyRef = useRef(() => {
+    const initial = {};
+    Object.entries(BASE_VALUES).forEach(([key, config]) => {
+      initial[key] = Array.from({ length: 30 }, () => config.base);
+    });
+    return initial;
+  });
 
   useEffect(() => {
     const updateReadings = () => {
-      const now = Date.now();
+      const pv = prevValues.current;
+      const hv = historyRef.current;
       const newReadings = {};
 
       Object.entries(BASE_VALUES).forEach(([key, config]) => {
-        const currentValue = prevValues.current[key] || config.base;
+        const currentValue = pv[key] || config.base;
         const newValue = smoothRandomWalk(currentValue, config, intervalMs);
-        
-        prevValues.current[key] = newValue;
 
-        // Update history (keep last 30 points)
-        if (!historyRef.current[key]) historyRef.current[key] = [];
-        historyRef.current[key].push(newValue);
-        if (historyRef.current[key].length > 30) {
-          historyRef.current[key] = historyRef.current[key].slice(-30);
+        pv[key] = newValue;
+
+        if (!hv[key]) hv[key] = [];
+        hv[key].push(newValue);
+        if (hv[key].length > 30) {
+          hv[key] = hv[key].slice(-30);
         }
 
         newReadings[key] = {
@@ -102,7 +105,7 @@ export function useRealtimeData(intervalMs = 2000) {
           formatted: formatValue(newValue, key),
           unit: config.unit,
           trend: getTrend(newValue, config.base),
-          history: [...historyRef.current[key]],
+          history: [...hv[key]],
         };
       });
 
@@ -116,38 +119,11 @@ export function useRealtimeData(intervalMs = 2000) {
   return readings;
 }
 
-// Hook for device-specific live data
-export function useDeviceLiveData(deviceCount = 8, intervalMs = 3000) {
-  const [devices, setDevices] = useState(() => {
-    return Array.from({ length: deviceCount }, (_, i) => ({
-      id: i + 1,
-      voltage: BASE_VALUES.voltage.base,
-      current: BASE_VALUES.current.base * (0.5 + Math.random() * 0.5),
-      power: BASE_VALUES.power.base * (0.5 + Math.random() * 0.5),
-      pf: BASE_VALUES.pf.base,
-    }));
-  });
-
-  useEffect(() => {
-    const updateDevices = () => {
-      setDevices(prev => prev.map(device => ({
-        ...device,
-        voltage: smoothRandomWalk(device.voltage, BASE_VALUES.voltage, intervalMs),
-        current: smoothRandomWalk(device.current, { ...BASE_VALUES.current, base: device.current }, intervalMs),
-        power: smoothRandomWalk(device.power, { ...BASE_VALUES.power, base: device.power }, intervalMs),
-        pf: smoothRandomWalk(device.pf, { ...BASE_VALUES.pf, base: device.pf }, intervalMs),
-      })));
-    };
-
-    const timer = setInterval(updateDevices, intervalMs);
-    return () => clearInterval(timer);
-  }, [deviceCount, intervalMs]);
-
-  return devices;
-}
-
 // Hook for SCADA object live data
 export function useSCADALiveData(objects, intervalMs = 2000) {
+  const objectsRef = useRef(objects);
+  objectsRef.current = objects;
+
   const [liveData, setLiveData] = useState(() => {
     const data = {};
     objects.forEach(obj => {
@@ -161,9 +137,9 @@ export function useSCADALiveData(objects, intervalMs = 2000) {
   useEffect(() => {
     const updateData = () => {
       setLiveData(prev => {
-        const newData = { ...prev };
-        Object.keys(newData).forEach(id => {
-          const obj = newData[id];
+        const newData = {};
+        Object.keys(prev).forEach(id => {
+          const obj = { ...prev[id] };
           if (obj.voltage !== undefined) {
             obj.voltage = parseFloat(smoothRandomWalk(obj.voltage, BASE_VALUES.voltage, intervalMs).toFixed(1));
           }
@@ -182,6 +158,7 @@ export function useSCADALiveData(objects, intervalMs = 2000) {
           if (obj.temp !== undefined) {
             obj.temp = parseFloat(smoothRandomWalk(obj.temp, BASE_VALUES.temperature, intervalMs).toFixed(1));
           }
+          newData[id] = obj;
         });
         return newData;
       });
@@ -189,7 +166,7 @@ export function useSCADALiveData(objects, intervalMs = 2000) {
 
     const timer = setInterval(updateData, intervalMs);
     return () => clearInterval(timer);
-  }, [objects, intervalMs]);
+  }, [intervalMs]);
 
   return liveData;
 }

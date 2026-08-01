@@ -1,0 +1,45 @@
+import { createContext, useContext, useState } from 'react';
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  const login = (email, password) => {
+    // Mock authentication
+    if (email === 'admin@smartcomm.com' && password === 'admin123') {
+      setUser({
+        id: 1,
+        name: 'Admin User',
+        email: 'admin@smartcomm.com',
+        role: 'Super Admin',
+        workGroup: 'Administration',
+        accessLevel: 'Full Access',
+        themeColor: '#1a73e8',
+      });
+      setIsAuthenticated(true);
+      return true;
+    }
+    return false;
+  };
+
+  const logout = () => {
+    setUser(null);
+    setIsAuthenticated(false);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, isAuthenticated, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

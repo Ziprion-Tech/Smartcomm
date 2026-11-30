@@ -88,7 +88,7 @@ A comprehensive Energy Management System (EMS) web application built with React 
 
 ```bash
 # Clone the repository
-git clone https://github.com/kushik12debnath-bit/Smartcomm.git
+git clone https://github.com/Ziprion-Tech/Smartcomm.git
 
 # Navigate to project directory
 cd Smartcomm

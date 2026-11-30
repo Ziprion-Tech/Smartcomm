@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -358,7 +359,7 @@ function AlarmsSummaryWidget() {
     <div className="widget alarms-summary-widget">
       <div className="widget-header">
         <h3>Active Alarms</h3>
-        <a href="/alerts" className="view-all-link">View All</a>
+        <Link to="/alerts" className="view-all-link">View All</Link>
       </div>
       <div className="widget-content">
         <div className="alarms-grid">

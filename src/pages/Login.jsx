@@ -74,6 +74,7 @@ export default function Login() {
                 <input
                   type="email"
                   id="email"
+                  className="form-input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@smartcomm.com"
@@ -87,6 +88,7 @@ export default function Login() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     id="password"
+                    className="form-input"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
@@ -139,7 +141,7 @@ export default function Login() {
                   onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
                   maxLength={6}
-                  className="mfa-input"
+                  className="form-input mfa-input"
                   required
                 />
               </div>
